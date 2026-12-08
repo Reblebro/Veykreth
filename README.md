@@ -18,7 +18,7 @@ A lightweight native runtime inspection framework for explicitly exposed state i
 | Native UI | Live values, editing, freeze, undo and recent history | VeykrethUI |
 | Workbench | Native demo on Apple platforms; console demo on Linux | VeykrethWorkbench |
 
-Information flow: host registers state -> registry provides snapshot -> operator edits or freezes -> host reads and writes through registry -> audit records accepted changes. All access must be serialized by the host. Undo refuses a state that differs from the recorded post-edit state; it is not a transaction history or a concurrency guarantee.
+Information flow: host registers state -> registry provides snapshot -> operator edits or freezes -> host reads and writes through registry -> audit records accepted changes. All access must be serialized by the host. Native undo restores only the edited property and rejects old value edits after a host change. It is not a transaction history or a concurrency guarantee.
 
 ## Build and verify
 Requires Swift 5.9 or later. No third-party runtime dependencies.
@@ -52,7 +52,7 @@ Select a simulator or your own signing team and device in Xcode. The project spe
 5. v1.0: stable authorized SDK, documentation and reproducible builds.
 
 ## Current limitations
-Only registered Int64 values. No persistent audit, external app support or shipped iOS application. Freeze affects writes routed through the registry only. Host state must use the registry as its source of truth. Undo is bounded and checks state equality rather than a monotonic revision; ABA changes are not detected. The demo UI serializes operations on the main actor; the registry is not independently thread-safe. No license chosen yet. Car Evolve is not integrated.
+Only registered Int64 values. No persistent audit, external app support or shipped iOS application. Freeze affects writes routed through the registry only. Host state must use the registry as its source of truth. Undo is bounded; a host value change marks earlier edits of that value stale, even if the value later returns to the same number. A stale undo is discarded and reports an error. The demo UI serializes operations on the main actor; the registry is not independently thread-safe. No license chosen yet. Car Evolve is not integrated.
 
 ## Mobile workbench (v0.3)
 `docs/index.html` is a standalone mobile-oriented HTML workbench for a self-contained vehicle simulation. No external app connection, account or runtime dependencies. Serve only the docs directory on a trusted local network using `python3 -m http.server 8766 --directory docs` and open the laptop's LAN address with port 8766 in Safari. Alternatively enable GitHub Pages for main /docs in repository settings. Pages deployment is not verified.
@@ -67,3 +67,6 @@ Node.js 22: 13/13 runtime logic checks passed (initial state, driving, editing, 
 - The native Swift code and John’s simulator branch were left unchanged. Native device signing and Car Evolve integration remain outside this release. The page only operates on its own simulation.
 
 To update an existing local copy, download `docs/index.html` from main into the directory already served by your local HTTP server, then reload the page. No new dependencies or server restart required.
+
+## Native recovery checkpoint
+Four additional regression tests passed on Linux with Swift 6.2.1 (16/16 native tests total). Native undo now preserves live value changes when reversing a freeze toggle, detects intervening host changes, discards stale undo entries without blocking older unrelated edits, and preserves undo for no-op writes. The workbench console demo still passes. No changes to the mobile web build or the separate iOS simulator branch. Physical iPhone installation and external game integration are not verified or implemented.
