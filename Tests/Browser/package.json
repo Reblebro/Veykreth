@@ -1,0 +1,7 @@
+{
+  "name": "veykreth-browser-checks",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": { "test": "node --test workbench.test.cjs" },
+  "devDependencies": { "playwright": "1.62.1" }
+}
