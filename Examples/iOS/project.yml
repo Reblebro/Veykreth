@@ -1,0 +1,23 @@
+name: VeykrethWorkbench
+options:
+  deploymentTarget:
+    iOS: "15.0"
+packages:
+  Veykreth:
+    path: ../..
+targets:
+  VeykrethWorkbench:
+    type: application
+    platform: iOS
+    sources:
+      - ../../Sources/VeykrethWorkbench/WorkbenchApp.swift
+    dependencies:
+      - package: Veykreth
+        product: VeykrethUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.omnivareth.veykreth.workbench
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "1"
