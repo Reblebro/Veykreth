@@ -19,7 +19,11 @@ public struct AuditEvent: Equatable {
 /// No process discovery, arbitrary memory access, network access or persistence.
 public final class Registry {
     private var values: [String: ValueState] = [:]
-    private var history: [AuditEvent] = []
+    private struct UndoEntry {
+        let event: AuditEvent
+        var stale = false
+    }
+    private var history: [UndoEntry] = []
     public private(set) var audit: [AuditEvent] = []
 
     public init() {}
@@ -45,7 +49,7 @@ public final class Registry {
         audit.append(event)
         if audit.count > 128 { audit.removeFirst() }
         if undoable {
-            history.append(event)
+            history.append(UndoEntry(event: event))
             if history.count > 32 { history.removeFirst() }
         }
     }
@@ -69,15 +73,29 @@ public final class Registry {
         let old = try state(id)
         guard old.range.contains(value) else { throw RegistryError.outOfRange }
         guard !old.frozen else { return false }
+        if old.value != value {
+            for index in history.indices where history[index].event.id == id && history[index].event.action == "edit" {
+                history[index].stale = true
+            }
+        }
         change(id, old, ValueState(value: value, range: old.range, frozen: false),
                action: "hostWrite", undoable: false)
         return true
     }
 
     public func undo() throws {
-        guard let last = history.last else { throw RegistryError.noUndo }
-        guard try state(last.id) == last.after else { throw RegistryError.staleUndo }
-        history.removeLast()
-        change(last.id, last.after, last.before, action: "undo", undoable: false)
+        guard let entry = history.popLast() else { throw RegistryError.noUndo }
+        let last = entry.event
+        let current = try state(last.id)
+        guard !entry.stale else { throw RegistryError.staleUndo }
+        let restored: ValueState
+        if last.action == "edit" {
+            guard current.value == last.after.value else { throw RegistryError.staleUndo }
+            restored = ValueState(value: last.before.value, range: current.range, frozen: current.frozen)
+        } else {
+            guard current.frozen == last.after.frozen else { throw RegistryError.staleUndo }
+            restored = ValueState(value: current.value, range: current.range, frozen: last.before.frozen)
+        }
+        change(last.id, current, restored, action: "undo", undoable: false)
     }
 }
