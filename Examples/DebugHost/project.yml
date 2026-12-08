@@ -1,0 +1,45 @@
+name: VeykrethDebugHostFixture
+options:
+  deploymentTarget:
+    iOS: "15.0"
+packages:
+  Veykreth:
+    path: ../..
+targets:
+  VeykrethDebugHostFixture:
+    type: application
+    platform: iOS
+    sources: [FixtureApp.swift]
+    dependencies:
+      - package: Veykreth
+        product: VeykrethCore
+      - package: Veykreth
+        product: VeykrethUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.omnivareth.veykreth.debughost.fixture
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
+  VeykrethDebugHostUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: VeykrethDebugHostFixture
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.omnivareth.veykreth.debughost.fixture.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+schemes:
+  VeykrethDebugHostFixture:
+    build:
+      targets:
+        VeykrethDebugHostFixture: all
+        VeykrethDebugHostUITests: [test]
+    test:
+      config: Debug
+      targets: [VeykrethDebugHostUITests]

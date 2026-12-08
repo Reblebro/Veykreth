@@ -1,0 +1,56 @@
+name: Veykreth opt-in live inspector
+
+on:
+  push:
+    branches: [john/live-inspector-ui]
+
+permissions:
+  contents: read
+
+jobs:
+  ios-fixture:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Generate the owned fixture project
+        working-directory: Examples/DebugHost
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+
+      - name: Test live edits on an iPhone simulator
+        working-directory: Examples/DebugHost
+        run: |
+          set -euo pipefail
+          udid="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          runtimes = [name for name in devices if name.startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
+          def version(name):
+              return tuple(map(int, name.split(".iOS-")[1].split("-")))
+          for runtime in sorted(runtimes, key=version, reverse=True):
+              phones = [d for d in devices[runtime] if d["name"].startswith("iPhone") and d.get("isAvailable")]
+              if phones:
+                  print(phones[0]["udid"])
+                  break
+          else:
+              sys.exit("No available iPhone simulator")
+          ')"
+          xcodebuild test -project VeykrethDebugHostFixture.xcodeproj \
+            -scheme VeykrethDebugHostFixture -destination "platform=iOS Simulator,id=${udid}" \
+            -parallel-testing-enabled NO -resultBundlePath LiveInspector.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload the simulator test result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: live-inspector-xcresult
+          path: Examples/DebugHost/LiveInspector.xcresult
+          if-no-files-found: ignore

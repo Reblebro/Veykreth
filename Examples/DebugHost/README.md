@@ -66,3 +66,34 @@ persistent audit storage is included.
 Run `swift test` for the host-binding checks and `swift build -c release`
 for the retail configuration. This library work is independent of iPhone
 signing, packaging, and testing on a physical device.
+
+
+## Put the live panel in the game
+
+Link both VeykrethCore and VeykrethUI. Retain the registered DebugHost
+alongside the game's own state and show this panel from the game's debug
+menu. Keep the game active if you want to observe its changes while editing.
+
+```swift
+#if DEBUG
+import VeykrethUI
+
+// Inside a SwiftUI view whose host is the registered, game-owned DebugHost:
+DebugHostInspector(host: host)
+#endif
+```
+
+The panel displays fresh reads while visible. Polling does not overwrite
+an in-progress edit or update the revision it started from. If the selected
+value changes in gameplay, reload the live value before applying an edit.
+
+## Run the iPhone fixture
+
+On a Mac with Xcode and XcodeGen, generate the project from this directory
+with xcodegen generate. Open VeykrethDebugHostFixture.xcodeproj and test the
+shared VeykrethDebugHostFixture scheme on an iPhone simulator. The fixture
+has an explicit game-wallet counter, and the UI test verifies that editing
+changes that counter, game awards invalidate stale edits, and undo remains
+local to the edited field. The fixture is not a second game or a tool for
+attaching to existing iPhone apps. Simulator results do not establish device
+signing or installation.
