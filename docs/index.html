@@ -7,13 +7,28 @@
 .sprint progress::-webkit-progress-value{background:#bfa2f3}
 .sprint button{width:100%;margin-top:5px}.sprint-output{font-weight:650;color:#eadfff}
 #values .value strong{min-width:3ch;text-align:right}
+.audit-export{margin-top:14px;padding:12px;border:1px solid #516483;border-radius:10px;background:#151c29}
+.audit-export[hidden],.audit-export button[hidden]{display:none}
+.audit-export textarea{box-sizing:border-box;width:100%;min-height:104px;resize:vertical;padding:8px;border:1px solid #53677f;border-radius:8px;background:#101620;color:#e7edf5;font:14px/1.4 ui-monospace,monospace}
+.audit-export textarea:focus-visible{outline:2px solid #9fcaff}
+.audit-export p{margin:8px 0;color:#c4d7eb}
 </style></head><body><main><small>OMNIVARETH / DEVELOPMENT</small><h1>VEYKRETH</h1><div class="muted">0.4.0-alpha · Mobile runtime lab</div><section><h2>Vehicle workbench</h2><div class="muted">Own-app simulation · no external game connection</div><div class="road" aria-hidden="true"><div class="car" id="car"></div></div><div id="values"></div><div class="row"><button id="drive">Drive</button><button id="recharge">Recharge</button></div></section><section class="sprint" aria-labelledby="sprint-title">
 <h2 id="sprint-title">Delivery Sprint</h2>
 <p class="muted">Cover 300 m in four drives. Adjust speed or energy in the inspector, then drive to see what changes.</p>
 <progress id="sprint-progress" value="0" max="300" aria-label="Delivery distance"></progress>
 <p id="sprint-status" class="sprint-output" role="status">Ready for a run.</p>
 <button id="sprint-start" type="button">Start sprint</button>
-</section><section><h2>Runtime inspector</h2><label for="field">Registered value</label><select id="field"><option value="energy">Energy</option><option value="speed">Speed</option><option value="distance">Distance</option></select><label for="number">New whole number</label><input id="number" inputmode="numeric" autocomplete="off" value="100"><p id="range" class="muted"></p><div class="row"><button id="apply">Apply</button><button id="freeze">Freeze</button><button id="undo">Undo</button></div><p id="status" role="status">Ready</p></section><section><h2>Audit trail</h2><p id="sessionstatus" class="muted"></p><ol id="history"></ol><p id="testreport" role="status"></p><div class="row"><button id="export">Export audit</button><button id="reset">Reset lab</button><button id="selftest">Run self-test</button></div></section><footer>Runs locally in this page. No account, network API, external app access or persistent changes to other apps.</footer></main><script>
+</section><section><h2>Runtime inspector</h2><label for="field">Registered value</label><select id="field"><option value="energy">Energy</option><option value="speed">Speed</option><option value="distance">Distance</option></select><label for="number">New whole number</label><input id="number" inputmode="numeric" autocomplete="off" value="100"><p id="range" class="muted"></p><div class="row"><button id="apply">Apply</button><button id="freeze">Freeze</button><button id="undo">Undo</button></div><p id="status" role="status">Ready</p></section><section><h2>Audit trail</h2><p id="sessionstatus" class="muted"></p><ol id="history"></ol><p id="testreport" role="status"></p><div class="row"><button id="export" aria-controls="audit-export" aria-expanded="false">Export audit</button><button id="reset">Reset lab</button><button id="selftest">Run self-test</button></div>
+<div id="audit-export" class="audit-export" hidden>
+<p id="audit-transfer-note" role="status"></p>
+<div class="row">
+<button id="audit-copy" type="button">Copy JSON</button>
+<button id="audit-download" type="button">Download JSON</button>
+<button id="audit-share" type="button" hidden>Share JSON file</button>
+</div>
+<label for="audit-json">Audit JSON (touch and hold to copy manually)</label>
+<textarea id="audit-json" readonly spellcheck="false" rows="4"></textarea>
+</div></section><footer>Runs locally in this page. No account, network API, external app access or persistent changes to other apps.</footer></main><script>
 'use strict';
 const limits=Object.freeze({energy:100,speed:200,distance:1000000});
 const keys=Object.keys(limits), version='0.4.0-alpha';
@@ -68,6 +83,71 @@ function driveWithDeliverySprint(lab,sprint){
  if(message==='Drive complete')sprint.advance(lab.snapshot().state.distance-before);
  return message
 }
+const auditName='veykreth-audit.json';
+const auditType='application/json';
+function auditText(lab){
+ return JSON.stringify({version,scope:'owned-simulation',...lab.snapshot(),audit:lab.audit()},null,2)
+}
+function wireAuditExport($,currentLab){
+ const pane=$('audit-export'), json=$('audit-json'), note=$('audit-transfer-note'), share=$('audit-share');
+ const say=text=>{note.textContent=text};
+ let snapshot='';
+ function getFile(){
+  return typeof File==='function' ? new File([snapshot],auditName,{type:auditType}) : null
+ }
+ function sharePayload(){
+  try{
+   const file=getFile();
+   const payload=file?{files:[file]}:null;
+   return payload&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare(payload)?payload:null
+  }catch{return null}
+ }
+ function download(){
+  let url;
+  try{
+   url=URL.createObjectURL(new Blob([snapshot],{type:auditType}));
+   const a=document.createElement('a');
+   a.href=url;
+   a.download=auditName;
+   document.body.appendChild(a);
+   try{a.click()}finally{a.remove()}
+   say('Download requested. If no file appears, tap Copy JSON.');
+  }catch{say('Download is unavailable here. Tap Copy JSON or copy the text below.')}
+  finally{if(url)setTimeout(()=>URL.revokeObjectURL(url),15000)}
+ }
+ $('export').onclick=()=>{
+  snapshot=auditText(currentLab());
+  json.value=snapshot;
+  pane.hidden=false;
+  $('export').setAttribute('aria-expanded','true');
+  share.hidden=!sharePayload();
+  download()
+ };
+ $('audit-download').onclick=download;
+ $('audit-copy').onclick=async()=>{
+  try{
+   await navigator.clipboard.writeText(snapshot);
+   say('Audit JSON copied.')
+  }catch{
+   json.focus();
+   try{json.select()}catch{}
+   say('This browser blocked clipboard access. Touch and hold the JSON below, then copy it manually.')
+  }
+ };
+ share.onclick=async()=>{
+  const payload=sharePayload();
+  if(!payload){say('File sharing is unavailable. Tap Copy JSON.');return}
+  try{await navigator.share(payload);say('Share request handed to this device.')}
+  catch(e){say(e?.name==='AbortError'?'Share canceled.':'File sharing failed. Tap Copy JSON.')}
+ };
+ return {clear(){
+  snapshot='';
+  json.value='';
+  pane.hidden=true;
+  $('export').setAttribute('aria-expanded','false');
+  say('')
+ }}
+}
 function selfTest(){
  const results=[];
  function test(name,fn){try{if(!fn())throw Error('unexpected state');results.push({name,pass:true})}catch(e){results.push({name,pass:false,detail:e.message})}}
@@ -92,5 +172,5 @@ function selfTest(){
  test('Undo bound',()=>{const l=createLab();for(let i=0;i<40;i++)l.edit('speed',i);let n=0;while(l.canUndo()){l.undo();n++}return n===32});
  return results
 }
-if(typeof document!=='undefined'){const $=id=>document.getElementById(id);let lab=createLab();const sprint=createDeliverySprint();const storageKey='veykreth-workbench-v04';let restored=false;try{const saved=localStorage.getItem(storageKey);if(saved){lab=createLab(JSON.parse(saved));restored=true}}catch(e){$('sessionstatus').textContent='Saved session unavailable'}function persist(){try{localStorage.setItem(storageKey,JSON.stringify(lab.session()));$('sessionstatus').textContent='Session saved on this browser; audit and undo are session-only'}catch(e){$('sessionstatus').textContent='Browser storage unavailable; session is temporary'}}function renderSprint(){const s=sprint.snapshot();$('sprint-progress').value=s.distance;$('sprint-start').textContent=s.phase==='ready'?'Start sprint':'Restart sprint';$('sprint-status').textContent=s.phase==='ready'?'Ready for a run.':s.phase==='won'?'Delivered in '+s.drives+' of '+s.maxDrives+' drives.':s.phase==='lost'?'Run ended at '+s.distance+' m. Tune the vehicle and try again.':s.distance+' / '+s.target+' m · '+(s.maxDrives-s.drives)+' drives left'}function render(message){const {state,locked}=lab.snapshot();renderSprint();$('values').replaceChildren(...Object.keys(limits).map(k=>{const row=document.createElement('div');row.className='value';const label=document.createElement('span');label.textContent=k[0].toUpperCase()+k.slice(1)+(locked[k]?' (frozen)':'');const v=document.createElement('strong');v.textContent=state[k].toLocaleString();row.append(label,v);return row}));const k=$('field').value;$('range').textContent='Allowed: 0–'+limits[k].toLocaleString();$('freeze').textContent=locked[k]?'Unfreeze':'Freeze';$('undo').disabled=!lab.canUndo();$('car').style.left=Math.min(85,state.distance%86)+'%';$('history').replaceChildren(...lab.audit().slice(-8).reverse().map(e=>{const li=document.createElement('li');li.textContent='#'+e.revision+' '+e.label;return li}));if(message)$('status').textContent=message;persist()}function action(fn){try{render(fn())}catch(e){render(e.message)}}$('field').onchange=()=>{$('number').value=lab.snapshot().state[$('field').value];render()};$('apply').onclick=()=>action(()=>{const v=$('number').value.trim();if(!/^\d+$/.test(v))throw Error('Enter a whole number');lab.edit($('field').value,Number(v));return 'Value applied'});$('freeze').onclick=()=>action(()=>{lab.freeze($('field').value);return 'Freeze updated'});$('undo').onclick=()=>action(()=>lab.undo());$('sprint-start').onclick=()=>{sprint.start();render()};$('drive').onclick=()=>action(()=>driveWithDeliverySprint(lab,sprint));$('recharge').onclick=()=>action(()=>lab.recharge());$('reset').onclick=()=>{lab=createLab();sprint.reset();$('field').value='energy';$('number').value='100';render('Lab reset')};$('export').onclick=()=>{const blob=new Blob([JSON.stringify({version,scope:'owned-simulation',...lab.snapshot(),audit:lab.audit()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='veykreth-audit.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);render('Audit exported')};$('selftest').onclick=()=>{const results=selfTest();$('testreport').textContent=results.filter(r=>r.pass).length+'/'+results.length+' self-tests passed'+(results.some(r=>!r.pass)?': '+results.filter(r=>!r.pass).map(r=>r.name).join(', '):'');};$('number').value=String(lab.snapshot().state[$('field').value]);render(restored?'Previous session recovered':'Ready')}
+if(typeof document!=='undefined'){const $=id=>document.getElementById(id);let lab=createLab();const sprint=createDeliverySprint();const transfer=wireAuditExport($,()=>lab);const storageKey='veykreth-workbench-v04';let restored=false;try{const saved=localStorage.getItem(storageKey);if(saved){lab=createLab(JSON.parse(saved));restored=true}}catch(e){$('sessionstatus').textContent='Saved session unavailable'}function persist(){try{localStorage.setItem(storageKey,JSON.stringify(lab.session()));$('sessionstatus').textContent='Session saved on this browser; audit and undo are session-only'}catch(e){$('sessionstatus').textContent='Browser storage unavailable; session is temporary'}}function renderSprint(){const s=sprint.snapshot();$('sprint-progress').value=s.distance;$('sprint-start').textContent=s.phase==='ready'?'Start sprint':'Restart sprint';$('sprint-status').textContent=s.phase==='ready'?'Ready for a run.':s.phase==='won'?'Delivered in '+s.drives+' of '+s.maxDrives+' drives.':s.phase==='lost'?'Run ended at '+s.distance+' m. Tune the vehicle and try again.':s.distance+' / '+s.target+' m · '+(s.maxDrives-s.drives)+' drives left'}function render(message){const {state,locked}=lab.snapshot();renderSprint();$('values').replaceChildren(...Object.keys(limits).map(k=>{const row=document.createElement('div');row.className='value';const label=document.createElement('span');label.textContent=k[0].toUpperCase()+k.slice(1)+(locked[k]?' (frozen)':'');const v=document.createElement('strong');v.textContent=state[k].toLocaleString();row.append(label,v);return row}));const k=$('field').value;$('range').textContent='Allowed: 0–'+limits[k].toLocaleString();$('freeze').textContent=locked[k]?'Unfreeze':'Freeze';$('undo').disabled=!lab.canUndo();$('car').style.left=Math.min(85,state.distance%86)+'%';$('history').replaceChildren(...lab.audit().slice(-8).reverse().map(e=>{const li=document.createElement('li');li.textContent='#'+e.revision+' '+e.label;return li}));if(message)$('status').textContent=message;persist()}function action(fn){try{render(fn())}catch(e){render(e.message)}}$('field').onchange=()=>{$('number').value=lab.snapshot().state[$('field').value];render()};$('apply').onclick=()=>action(()=>{const v=$('number').value.trim();if(!/^\d+$/.test(v))throw Error('Enter a whole number');lab.edit($('field').value,Number(v));return 'Value applied'});$('freeze').onclick=()=>action(()=>{lab.freeze($('field').value);return 'Freeze updated'});$('undo').onclick=()=>action(()=>lab.undo());$('sprint-start').onclick=()=>{sprint.start();render()};$('drive').onclick=()=>action(()=>driveWithDeliverySprint(lab,sprint));$('recharge').onclick=()=>action(()=>lab.recharge());$('reset').onclick=()=>{lab=createLab();sprint.reset();transfer.clear();$('field').value='energy';$('number').value='100';render('Lab reset')};$('selftest').onclick=()=>{const results=selfTest();$('testreport').textContent=results.filter(r=>r.pass).length+'/'+results.length+' self-tests passed'+(results.some(r=>!r.pass)?': '+results.filter(r=>!r.pass).map(r=>r.name).join(', '):'');};$('number').value=String(lab.snapshot().state[$('field').value]);render(restored?'Previous session recovered':'Ready')}
 </script></body></html>
