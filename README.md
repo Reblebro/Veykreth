@@ -1,7 +1,7 @@
 # Veykreth
 **Omnivareth | Authority beneath the surface.**
 
-Version: 0.2.0-alpha (development checkpoint).
+Version: 0.3.0-alpha (mobile web workbench checkpoint).
 Executive authority: Owner. Project lead and sole development role: John.
 
 ## Mission
@@ -53,3 +53,8 @@ Select a simulator or your own signing team and device in Xcode. The project spe
 
 ## Current limitations
 Only registered Int64 values. No persistent audit, external app support or shipped iOS application. Freeze affects writes routed through the registry only. Host state must use the registry as its source of truth. Undo is bounded and checks state equality rather than a monotonic revision; ABA changes are not detected. The demo UI serializes operations on the main actor; the registry is not independently thread-safe. No license chosen yet. Car Evolve is not integrated.
+
+## Mobile workbench (v0.3)
+`docs/index.html` is a standalone mobile-oriented HTML workbench for a self-contained vehicle simulation. No external app connection, account or runtime dependencies. Serve only the docs directory on a trusted local network using `python3 -m http.server 8766 --directory docs` and open the laptop's LAN address with port 8766 in Safari. Alternatively enable GitHub Pages for main /docs in repository settings. Pages deployment is not verified.
+
+Node.js 22: 13/13 runtime logic checks passed (initial state, driving, editing, freezing, recovery, bounds, invalid field and fractional input, stale history invalidation, audit isolation and limits). Browser and physical iPhone tests were unavailable; the native Swift targets have not changed in this update. Undo history is cleared after host state changes in the web workbench, and session state is lost on reload. Audit export is implemented but not browser-tested.
