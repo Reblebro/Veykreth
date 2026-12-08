@@ -1,7 +1,7 @@
 # Veykreth
 **Omnivareth | Authority beneath the surface.**
 
-Version: 0.3.0-alpha (mobile web workbench checkpoint).
+Version: 0.4.0-alpha (mobile recovery and verification checkpoint).
 Executive authority: Owner. Project lead and sole development role: John.
 
 ## Mission
@@ -58,3 +58,12 @@ Only registered Int64 values. No persistent audit, external app support or shipp
 `docs/index.html` is a standalone mobile-oriented HTML workbench for a self-contained vehicle simulation. No external app connection, account or runtime dependencies. Serve only the docs directory on a trusted local network using `python3 -m http.server 8766 --directory docs` and open the laptop's LAN address with port 8766 in Safari. Alternatively enable GitHub Pages for main /docs in repository settings. Pages deployment is not verified.
 
 Node.js 22: 13/13 runtime logic checks passed (initial state, driving, editing, freezing, recovery, bounds, invalid field and fractional input, stale history invalidation, audit isolation and limits). Browser and physical iPhone tests were unavailable; the native Swift targets have not changed in this update. Undo history is cleared after host state changes in the web workbench, and session state is lost on reload. Audit export is implemented but not browser-tested.
+
+## Mobile workbench v0.4
+- Field-specific undo preserves unrelated vehicle progress. Host writes invalidate older value edits for that field, including changes that later return to their original value.
+- Browser-local session recovery saves simulation values and freeze flags; audit and undo history remain session-only. The saved session is validated before use. No migration from v0.3 is necessary because it did not persist sessions.
+- Built-in Run self-test runs 18 independent checks without modifying the active simulation.
+- Verification: all 18 checks passed by executing the published JavaScript in a V8 environment; four additional simulated DOM interaction checks passed (freeze/drive/undo, reload/input recovery, self-test button, reset persistence). No real Safari or physical iPhone test of v0.4 yet.
+- The native Swift code and John’s simulator branch were left unchanged. Native device signing and Car Evolve integration remain outside this release. The page only operates on its own simulation.
+
+To update an existing local copy, download `docs/index.html` from main into the directory already served by your local HTTP server, then reload the page. No new dependencies or server restart required.
