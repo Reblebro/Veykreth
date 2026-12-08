@@ -1,0 +1,70 @@
+name: Native iPhone workbench
+
+on:
+  push:
+    branches: [john/ios-workbench-smoke, main]
+    paths:
+      - '.github/workflows/ios-workbench.yml'
+      - 'Examples/iOS/**'
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'Package.swift'
+  pull_request:
+    paths:
+      - '.github/workflows/ios-workbench.yml'
+      - 'Examples/iOS/**'
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'Package.swift'
+
+permissions:
+  contents: read
+
+jobs:
+  ios-simulator:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Generate Xcode project
+        working-directory: Examples/iOS
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen --version
+          xcodegen generate
+
+      - name: Run workbench UI test
+        working-directory: Examples/iOS
+        run: |
+          set -euo pipefail
+          udid="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          runtimes = [name for name in devices if name.startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
+          def version(name):
+              return tuple(map(int, name.split(".iOS-")[1].split("-")))
+          for runtime in sorted(runtimes, key=version, reverse=True):
+              phones = [d for d in devices[runtime] if d["name"].startswith("iPhone") and d.get("isAvailable")]
+              if phones:
+                  print(phones[0]["udid"])
+                  break
+          else:
+              sys.exit("No eligible iPhone simulator found")
+          ')"
+          xcodebuild test -project VeykrethWorkbench.xcodeproj \
+            -scheme VeykrethWorkbench -destination "platform=iOS Simulator,id=${udid}" \
+            -parallel-testing-enabled NO -resultBundlePath Workbench.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload simulator evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-workbench-xcresult
+          path: Examples/iOS/Workbench.xcresult
+          if-no-files-found: ignore

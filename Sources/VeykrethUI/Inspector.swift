@@ -48,6 +48,11 @@ public struct WorkshopView: View {
     @StateObject private var model = WorkshopModel()
     @State private var selection = "energy"
     @State private var input = ""
+    @FocusState private var editingValue: Bool
+    private func applyEdit() {
+        model.edit(selection, text: input)
+        editingValue = false
+    }
     public init() {}
     public var body: some View {
         NavigationView {
@@ -62,6 +67,7 @@ public struct WorkshopView: View {
                                 Text(id.capitalized)
                                 Spacer()
                                 Text(String(value.value)).monospacedDigit()
+                                    .accessibilityIdentifier("workbench.value.\(id)")
                                 if value.frozen { Image(systemName: "lock.fill") }
                             }
                         }
@@ -77,9 +83,14 @@ public struct WorkshopView: View {
                     }.pickerStyle(.segmented)
                     if let value = model.values[selection] {
                         Text("Allowed: \(value.range.lowerBound)...\(value.range.upperBound)").font(.caption)
-                        TextField("New integer", text: $input).textFieldStyle(.roundedBorder)
+                        TextField("New integer", text: $input)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityIdentifier("workbench.newValue")
+                            .focused($editingValue)
+                            .submitLabel(.done)
+                            .onSubmit { applyEdit() }
                         HStack {
-                            Button("Apply") { model.edit(selection, text: input) }.buttonStyle(.borderedProminent)
+                            Button("Apply") { applyEdit() }.buttonStyle(.borderedProminent)
                             Button(value.frozen ? "Unfreeze" : "Freeze") { model.toggleFreeze(selection) }.buttonStyle(.bordered)
                             Button("Undo") { model.undo() }.buttonStyle(.bordered)
                         }

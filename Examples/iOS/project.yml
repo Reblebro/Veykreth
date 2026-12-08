@@ -21,3 +21,23 @@ targets:
         SWIFT_VERSION: "5.0"
         MARKETING_VERSION: "0.2.0"
         CURRENT_PROJECT_VERSION: "1"
+  VeykrethWorkbenchUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: VeykrethWorkbench
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.omnivareth.veykreth.workbench.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+schemes:
+  VeykrethWorkbench:
+    build:
+      targets:
+        VeykrethWorkbench: all
+        VeykrethWorkbenchUITests: [test]
+    test:
+      config: Debug
+      targets: [VeykrethWorkbenchUITests]
